@@ -3,7 +3,7 @@
 A small web app that runs a six-team basketball league: live standings, a 10-round fixtures page,
 and password-protected result entry.
 
-**Live demo:** _add your link here_
+**Live demo:** 
 **Stack:** Node.js, Express 5, EJS, Bootstrap, Prisma (SQLite locally, PostgreSQL in production)
 
 ## Features
