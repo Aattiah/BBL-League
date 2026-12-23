@@ -1,0 +1,28 @@
+{
+  "name": "bbl-league",
+  "version": "1.0.0",
+  "description": "BBL League standings and fixtures tracker",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "seed": "node prisma/seed.js",
+    "import": "node prisma/import-fixtures.js",
+    "build": "prisma generate && prisma migrate deploy"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "prisma": "^6.19.3"
+  },
+  "private": true,
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  }
+}

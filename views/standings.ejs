@@ -1,0 +1,23 @@
+<%- include('partials/header', { title: league.name + ' standings' }) %>
+<h1><%= league.name %><% if (league.season) { %> <small class="text-muted"><%= league.season %></small><% } %></h1>
+<h3 class="mt-4">Standings</h3>
+<div class="table-responsive">
+<table class="table table-striped align-middle">
+  <thead>
+    <tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>PF</th><th>PA</th><th>Diff</th></tr>
+  </thead>
+  <tbody>
+  <% rows.forEach((r, i) => { %>
+    <tr>
+      <td><%= i + 1 %></td>
+      <td><%= r.team.name %></td>
+      <td><%= r.p %></td><td><%= r.w %></td><td><%= r.l %></td>
+      <td><%= r.pf %></td><td><%= r.pa %></td>
+      <td><%= r.diff > 0 ? '+' + r.diff : r.diff %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<p class="text-muted small">Ranked by wins, then point difference, then points scored.</p>
+<%- include('partials/footer') %>

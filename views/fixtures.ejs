@@ -1,0 +1,26 @@
+<%- include('partials/header', { title: league.name + ' fixtures' }) %>
+<h1><%= league.name %> fixtures</h1>
+<% Object.entries(rounds).forEach(([round, matches]) => { %>
+  <h4 class="mt-4">Round <%= round %></h4>
+  <ul class="list-group">
+  <% matches.forEach(m => { %>
+    <li class="list-group-item d-flex justify-content-between flex-wrap gap-2">
+      <span>
+        <strong><%= m.home.name %></strong> vs <strong><%= m.away.name %></strong>
+        <% if (m.date) { %><br><small class="text-muted"><%= fmtDate(m.date) %><% if (m.time) { %>, <%= m.time %><% } %></small><% } %>
+      </span>
+      <span>
+        <% if (m.homeScore !== null && m.awayScore !== null) { %>
+          <strong><%= m.homeScore %> - <%= m.awayScore %></strong>
+          <% if (isAdmin) { %> <a class="ms-2" href="/matches/<%= m.id %>/result">Edit</a><% } %>
+        <% } else if (isAdmin) { %>
+          <a href="/matches/<%= m.id %>/result">Enter result</a>
+        <% } else { %>
+          <span class="text-muted">TBD</span>
+        <% } %>
+      </span>
+    </li>
+  <% }) %>
+  </ul>
+<% }) %>
+<%- include('partials/footer') %>

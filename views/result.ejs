@@ -1,0 +1,19 @@
+<%- include('partials/header', { title: 'Enter result' }) %>
+<h2><%= match.home.name %> vs <%= match.away.name %></h2>
+<p class="text-muted">Round <%= match.round %></p>
+<% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+<form method="post" action="/matches/<%= match.id %>/result" class="row g-2" style="max-width:420px">
+  <div class="col">
+    <label class="form-label"><%= match.home.name %></label>
+    <input class="form-control" type="number" min="0" max="300" name="homeScore" value="<%= match.homeScore ?? '' %>" required>
+  </div>
+  <div class="col">
+    <label class="form-label"><%= match.away.name %></label>
+    <input class="form-control" type="number" min="0" max="300" name="awayScore" value="<%= match.awayScore ?? '' %>" required>
+  </div>
+  <div class="col-12">
+    <button class="btn btn-primary" type="submit">Save result</button>
+    <a class="btn btn-link" href="/fixtures">Cancel</a>
+  </div>
+</form>
+<%- include('partials/footer') %>
