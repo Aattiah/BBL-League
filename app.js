@@ -5,11 +5,10 @@ const express = require('express');
 const session = require('express-session');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
-const { PrismaClient } = require('@prisma/client');
+const db = require('./db');
 const { computeStandings } = require('./standings');
 const { LEAGUE_NAME } = require('./config');
 
-const prisma = new PrismaClient();
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -58,60 +57,90 @@ function requireAdmin(req, res, next) {
   res.redirect('/login');
 }
 
-const getLeague = () => prisma.league.findUnique({ where: { name: LEAGUE_NAME } });
+const getLeague = async () => {
+  const { rows } = await db.query('SELECT id, name, season FROM leagues WHERE name = $1', [LEAGUE_NAME]);
+  return rows[0] || null;
+};
 
-app.get('/', async (req, res) => {
-  const league = await getLeague();
-  if (!league) return res.status(404).send('League not set up yet. Run the seed script.');
+app.get('/', async (req, res, next) => {
+  try {
+    const league = await getLeague();
+    if (!league) return res.status(404).send('League not set up yet. Run the seed script.');
 
-  const [teams, matches] = await Promise.all([
-    prisma.team.findMany({ where: { leagueId: league.id } }),
-    prisma.match.findMany({ where: { leagueId: league.id } }),
-  ]);
-  res.render('standings', { league, rows: computeStandings(teams, matches) });
+    const [teamsResult, matchesResult] = await Promise.all([
+      db.query('SELECT id, name FROM teams WHERE league_id = $1', [league.id]),
+      db.query('SELECT home_id AS "homeId", away_id AS "awayId", home_score AS "homeScore", away_score AS "awayScore" FROM matches WHERE league_id = $1', [league.id]),
+    ]);
+    res.render('standings', { league, rows: computeStandings(teamsResult.rows, matchesResult.rows) });
+  } catch (err) { next(err); }
 });
 
-app.get('/fixtures', async (req, res) => {
-  const league = await getLeague();
-  if (!league) return res.status(404).send('League not set up yet. Run the seed script.');
+app.get('/fixtures', async (req, res, next) => {
+  try {
+    const league = await getLeague();
+    if (!league) return res.status(404).send('League not set up yet. Run the seed script.');
 
-  const matches = await prisma.match.findMany({
-    where: { leagueId: league.id },
-    include: { home: true, away: true },
-    orderBy: [{ round: 'asc' }, { date: 'asc' }, { time: 'asc' }],
-  });
-  const rounds = {};
-  for (const m of matches) (rounds[m.round] ||= []).push(m);
-  res.render('fixtures', { league, rounds });
+    const { rows } = await db.query(`
+      SELECT m.id, m.round, m.date, m.time,
+             m.home_score AS "homeScore", m.away_score AS "awayScore",
+             json_build_object('id', ht.id, 'name', ht.name) AS home,
+             json_build_object('id', at.id, 'name', at.name) AS away
+      FROM matches m
+      JOIN teams ht ON ht.id = m.home_id
+      JOIN teams at ON at.id = m.away_id
+      WHERE m.league_id = $1
+      ORDER BY m.round ASC, m.date ASC NULLS LAST, m.time ASC NULLS LAST
+    `, [league.id]);
+    const rounds = {};
+    for (const m of rows) (rounds[m.round] ||= []).push(m);
+    res.render('fixtures', { league, rounds });
+  } catch (err) { next(err); }
 });
 
-app.get('/matches/:id/result', requireAdmin, async (req, res) => {
-  const match = await prisma.match.findUnique({
-    where: { id: Number(req.params.id) },
-    include: { home: true, away: true },
-  });
-  if (!match) return res.status(404).send('Match not found');
-  res.render('result', { match, error: null });
+app.get('/matches/:id/result', requireAdmin, async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`
+      SELECT m.id, m.round, m.home_score AS "homeScore", m.away_score AS "awayScore",
+             json_build_object('id', ht.id, 'name', ht.name) AS home,
+             json_build_object('id', at.id, 'name', at.name) AS away
+      FROM matches m
+      JOIN teams ht ON ht.id = m.home_id
+      JOIN teams at ON at.id = m.away_id
+      WHERE m.id = $1
+    `, [Number(req.params.id)]);
+    if (!rows[0]) return res.status(404).send('Match not found');
+    res.render('result', { match: rows[0], error: null });
+  } catch (err) { next(err); }
 });
 
-app.post('/matches/:id/result', requireAdmin, async (req, res) => {
-  const id = Number(req.params.id);
-  const match = await prisma.match.findUnique({ where: { id }, include: { home: true, away: true } });
-  if (!match) return res.status(404).send('Match not found');
+app.post('/matches/:id/result', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const matchResult = await db.query(`
+      SELECT m.id,
+             json_build_object('id', ht.id, 'name', ht.name) AS home,
+             json_build_object('id', at.id, 'name', at.name) AS away
+      FROM matches m
+      JOIN teams ht ON ht.id = m.home_id
+      JOIN teams at ON at.id = m.away_id
+      WHERE m.id = $1
+    `, [id]);
+    if (!matchResult.rows[0]) return res.status(404).send('Match not found');
 
-  const homeScore = Number.parseInt(req.body.homeScore, 10);
-  const awayScore = Number.parseInt(req.body.awayScore, 10);
-  const valid = s => Number.isInteger(s) && s >= 0 && s <= 300;
+    const homeScore = Number.parseInt(req.body.homeScore, 10);
+    const awayScore = Number.parseInt(req.body.awayScore, 10);
+    const valid = s => Number.isInteger(s) && s >= 0 && s <= 300;
 
-  if (!valid(homeScore) || !valid(awayScore)) {
-    return res.status(400).render('result', { match, error: 'Enter whole-number scores between 0 and 300.' });
-  }
-  if (homeScore === awayScore) {
-    return res.status(400).render('result', { match, error: 'Scores cannot be tied.' });
-  }
+    if (!valid(homeScore) || !valid(awayScore)) {
+      return res.status(400).render('result', { match: matchResult.rows[0], error: 'Enter whole-number scores between 0 and 300.' });
+    }
+    if (homeScore === awayScore) {
+      return res.status(400).render('result', { match: matchResult.rows[0], error: 'Scores cannot be tied.' });
+    }
 
-  await prisma.match.update({ where: { id }, data: { homeScore, awayScore } });
-  res.redirect('/fixtures');
+    await db.query('UPDATE matches SET home_score = $1, away_score = $2 WHERE id = $3', [homeScore, awayScore, id]);
+    res.redirect('/fixtures');
+  } catch (err) { next(err); }
 });
 
 app.get('/login', (req, res) => res.render('login', { error: null }));
