@@ -3,7 +3,7 @@
 A small web app that runs a six-team basketball league: live standings, a 10-round fixtures page,
 and password-protected result entry.
 
-**Live demo:** _add your link here_
+**Live demo:** bbl-league.onrender.com
 **Stack:** Node.js, Express 5, EJS, Bootstrap, PostgreSQL
 
 ## Features
